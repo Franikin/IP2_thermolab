@@ -35,8 +35,9 @@ from matplotlib.animation import FuncAnimation
 
 BOX_SIZE_0 = 10                # Hoogte en lengte startvolume
 N = 40                         # Aantal deeltjes
-V_0 = 1                        # Startsnelheid van deeltjes
+V_0 = 4e2                      # Startsnelheid van deeltjes
 RADIUS = 0.3                   # Straal van moleculen
+m0 = 4.81e-26                  # Massa van de moleculen
 DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
 ```
 
@@ -116,7 +117,7 @@ def create_particles(particles):
         vx = np.random.uniform(-V_0, V_0)
         vy = np.random.choice([-1, 1]) * np.sqrt(V_0**2 - vx**2)        
         pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
-        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
+        particles.append(ParticleClass(m=m0, v=[vx, vy], r=pos, R=RADIUS))
 
 # note dat deze handle_collisions functie anders is dan we gedaan in brownian motion
 # controleer zelf welke van de twee functies sneller is (wat, zoals gezegd, sterk afhangt van het aantal deeltjes!)
@@ -223,7 +224,9 @@ Schrijf een functie die de temperatuur van het gas in onze simulatie bepaalt:
 ```python tags=["NB3_tempfun"]
 def temperature(particles) -> float:
     temp = 0.0 
-    ### YOUR CODE HERE ###
+    f, k_B = 2, 1.3800649e-23 # 2D, bolzmann constante
+    gem_kin_energy = sum([p.kin_energy for p in particles])/len(particles)
+    temp = gem_kin_energy/(f*k_B)
     return temp
 ```
 
@@ -241,18 +244,17 @@ Gebruik deze functie om een simulatie te maken waarin je de temperatuur als func
 particles = []
 temperatures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)
-
 create_particles(particles)
 for i in range(100):
     take_time_step(particles)
     # vastleggen van temperatuur per tijdstap
-    ### YOUR CODE HERE ###
+    temperatures[i] = temperature(particles)
 
 plt.figure()
-plt.xlabel('Time')
-plt.ylabel('Temperature')
+plt.xlabel('Time (s)')
+plt.ylabel('Temperature (K)')
 # plotten van tijd tegen temperatuur
-### YOUR CODE HERE ###
+plt.plot(times,temperatures)
 plt.show()
 ```
 
@@ -346,15 +348,25 @@ Wat zou je als verklaring hiervoor geven?
 particles = []
 pressures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)
+create_particles(particles)
 
-### YOUR CODE HERE ###
+def take_time_step(particles):
+    """ zet tijdstap voor een lijst deeltjes en verwerk alle botsingen onderling en met wanden """
+    for p in particles:
+        p.update_position()
+    handle_collisions(particles)
+    handle_walls(particles)  
+
+
+for i in range(100):
+    take_time_step(particles)
+    # vastleggen van druk per tijdstap
+    pressures[i] = pressure
 
 plt.figure()
 plt.xlabel('Time [step]')
 plt.ylabel('Pressure [a.u.]')
-
 plt.plot(times, pressures, '-r')
-
 plt.show()
 
 ```
@@ -376,7 +388,76 @@ Zet je initiële waarden weer terug.
 <!-- #endregion -->
 
 ```python tags=[]
-### YOUR CODE HERE ###
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.animation import FuncAnimation
+
+BOX_SIZE_0 = 100               # Hoogte en lengte startvolume
+N = 400                        # Aantal deeltjes
+V_0 = 4e2                      # Startsnelheid van deeltjes
+RADIUS = 0.3                   # Straal van moleculen
+m0 = 4.81e-26                  # Massa van de moleculen
+DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
+
+impulse_outward = 0.0
+pressure = 0.0
+
+def create_particles(particles):
+    """ Leegmaken en opnieuw aanmaken van deeltjes  in lijst """
+    particles.clear()
+    for i in range(N):
+        vx = np.random.uniform(-V_0, V_0)
+        vy = np.random.choice([-1, 1]) * np.sqrt(V_0**2 - vx**2)        
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=m0, v=[vx, vy], r=pos, R=RADIUS))
+
+def top_down_collision(particle: ParticleClass):
+    global impulse_outward
+    if abs(particle.r[1]) + particle.R > BOX_SIZE_0 / 2:                       # bepaal of deeltje buiten de doos is
+        particle.r[1] = np.sign(particle.r[1]) * (BOX_SIZE_0/2 - particle.R)   # zet deeltje terug in de doos
+        impulse_outward += abs(particle.momentum[1]) * 2                       # impuls = 2x momentum
+        particle.v[1] *= -1                                                    # spiegel de snelheid
+    
+def left_right_collision(particle: ParticleClass):
+    global impulse_outward
+    if abs(particle.r[0]) + particle.R > BOX_SIZE_0 / 2:
+        particle.r[0] = np.sign(particle.r[0]) * (BOX_SIZE_0/2 - particle.R)
+        impulse_outward += abs(particle.momentum[0]) * 2
+        particle.v[0] *= -1
+    
+def handle_walls(particles):
+    """ botsing met wanden controleren voor alle deeltjes in lijst en bepaling druk """
+    global pressure, impulse_outward       # om pressure buiten de functie te kunnen gebruiken
+    impulse_outward = 0.0
+    for p in particles:
+        left_right_collision(p)
+        top_down_collision(p)
+    pressure = (impulse_outward) / (4 * BOX_SIZE_0 * DT)  # omtrek volume is oppervlak (2D sim)
+
+
+particles = []
+pressures = np.zeros(100, dtype=float)
+times = np.linspace(1, 100, 100)
+create_particles(particles)
+
+def take_time_step(particles):
+    """ zet tijdstap voor een lijst deeltjes en verwerk alle botsingen onderling en met wanden """
+    for p in particles:
+        p.update_position()
+    handle_collisions(particles)
+    handle_walls(particles)  
+
+
+for i in range(100):
+    take_time_step(particles)
+    # vastleggen van druk per tijdstap
+    pressures[i] = pressure
+
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
+plt.plot(times, pressures, '-r')
+plt.show()
 
 ```
 
@@ -425,8 +506,23 @@ times = np.linspace(1, N_steps, N_steps)
 
 create_particles(particles)
 
-### YOUR CODE HERE ###
+for i in range(100):
+    take_time_step(particles)
+    # vastleggen van druk per tijdstap
+    pressures[i] = pressure
 
+def take_time_step(particles):
+    """ zet tijdstap voor een lijst deeltjes en verwerk alle botsingen onderling en met wanden """
+    for p in particles:
+        p.update_position()
+    handle_collisions(particles)
+    handle_walls(particles)  
+
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
+plt.plot(times, pressures, '-r')
+plt.show()
 ```
 
 Met de middeling kun je beter zien wat de gemiddelde waarde voor de druk in dit systeem is. Als dit voor jouw simulatie lastig is kan je de factor `alpha` aanpassen in de functie 'handle_walls`, zodat je over een langere periode het gemiddelde neemt. Hou daarbij wel rekening met de eis in [bovenstaande formule](int_norm)

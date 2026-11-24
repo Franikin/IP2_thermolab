@@ -52,9 +52,9 @@ Er geldt $pV = Nk_BT$, waarin $N$ het aantal deeltjes is ($N=1 \; \mathrm{voor} 
 
 
 dus omgeschreven $V=\frac{k_BT}{p}$ invullen geeft:
-$V_{\mathrm{molecuul}}=\frac{1.38\cdot 10^{-23}\cdot 273}{10\cdot 10^5}=4.07 \cdot 10^{-27} m^3$
+$V_{\mathrm{molecuul}}=\frac{1.38\cdot 10^{-23}\cdot 273}{10\cdot 10^5}=4.07 \cdot 10^{-27}~\mathrm{ m^3}$
 
-dan is uiteindelijk $r = \sqrt[3]{4.07\cdot 10^{-27}}\approx 1.6 \; \mathrm{ nm}$
+dan is uiteindelijk $r = \sqrt[3]{4.07\cdot 10^{-27}}\approx 1.6 ~\mathrm{nm}$
 ```
 
 De simulatie die we gaan maken bevat maar twee dimensies. We kunnen het oppervlak per deeltje in deze simulatie daarom kiezen als het zojuist berekende $V_\text{molecuul}^{2/3}$.
@@ -77,9 +77,9 @@ Ook deze heb je hierna nodig.
 $T_{\mathrm{kamer}}=273 ~ \mathrm{K}$
 voor 2 dimensies is $f=2$, dus $\frac{1}{2}m\left< v^2\right> = k_B T.$
 
-een gemiddeld gasmolecuul heeft een massa van $4,81 \times 10^{-26}$, rekening houdend met $21\% \, O_2$ en $78\%\, N_2$
+een gemiddeld gasmolecuul heeft een massa van $4,81 \times 10^{-26} \text{ kg}$, rekening houdend met $21\% \, O_2$ en $78\%\, N_2$
 
-uiteindelijk is $\left< v \right> = \sqrt{\frac{2k_BT}{m}}=\sqrt{\frac{2\cdot 1.38\cdot 10^{-23}\cdot 273}{4,81 \times 10^{-26}}}=4.0\times 10^2 \; m\, s^{-1}$
+uiteindelijk is $\left< v \right> = \sqrt{\frac{2k_BT}{m}}=\sqrt{\frac{2\cdot 1.38\cdot 10^{-23}\cdot 273}{4,81 \times 10^{-26}}}=4.0\times 10^2 ~\mathrm{m\, s^{-1}}$
 
 ```
 
