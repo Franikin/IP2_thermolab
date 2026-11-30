@@ -787,4 +787,8 @@ De spreiding neemt af met een factor $\frac{1}{\sqrt{2}}$, dus algemeen zo gelde
 
 $$b_{10^{23}}=b_{40}\sqrt{\frac{40}{10^{23}}}=0.37797\cdot \sqrt{\frac{40}{10^{23}}}\approx 7.5 \times 10^{-12}$$
 
-De spreiding hierbij is dus onzettend klein; op macrospopische schaal is de druk nogenoeg constant.
+De spreiding hierbij is dus onzettend klein; op macrospopische schaal is de druk nagenoeg constant.
+
+```python
+
+```
