@@ -368,29 +368,40 @@ Maak een fit van het histogram dat je hierboven hebt gemaakt en haal hieruit de 
 ```
 
 ```python tags=["NB4_maxwell2d"]
-# Jouw antwoord
+from scipy.optimize import curve_fit
+from scipy.constants import k
 
+V_0 = 4e2 #m/s
 particles = []
 num_bins = 20
 tot_counts = np.zeros(num_bins, dtype=float)
-
-plt.figure()
-plt.xlabel('Speed')
-plt.ylabel('Count')
-
 create_uniform_particles(particles)
+
 
 for i in range(5000):
     take_time_step(particles)
     if i % 250 == 0:
         speeds = [np.linalg.norm(p.v) for p in particles]
-        partial_counts, bins = np.histogram(speeds, bins=num_bins, density='True', range=[0,3*V_0])
+        partial_counts, bins = np.histogram(speeds, bins=num_bins, density=True, range=[0,3*V_0])
         tot_counts += partial_counts
 
 norm_counts = tot_counts / 20
 
 def maxwell2d(v,a):
-### YOUR CODE HERE ###
+    return a*v*np.exp((-a/2)*v**2) # a = m/(kT)
+
+center_bins = 0.5 * (bins[1:] + bins[:-1])
+values, covariance = curve_fit(maxwell2d, center_bins, norm_counts, p0=[1/(V_0**2)])
+a = values[0]
+v_values = np.linspace(0,3 * V_0,int(1e4))
+fit_values = maxwell2d(v_values, a)
+
+m_air = 4.81e-26 #kg
+T = m_air/(a*k)
+print(f"De temperatuur is {T:.2f} K")
+plt.plot(v_values,fit_values)
+plt.stairs(norm_counts, bins, fill=True)
+plt.show()
 ```
 
 ```{exercise}
