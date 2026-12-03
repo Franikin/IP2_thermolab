@@ -160,8 +160,6 @@ Maak een alternatieve vorm van de functie `create_particles` die alle deeltjes e
 ```
 
 ```python tags=["NB4_uniform_particles"]
-# jouw antwoord
-
 def create_uniform_particles(particles):
     """ Leegmaken en opnieuw aanmaken van deeltjes met uniforme snelheid in lijst """
     particles.clear()
@@ -371,7 +369,7 @@ Maak een fit van het histogram dat je hierboven hebt gemaakt en haal hieruit de 
 from scipy.optimize import curve_fit
 from scipy.constants import k
 
-V_0 = 4e2 #m/s
+V_0 = 1
 particles = []
 num_bins = 20
 tot_counts = np.zeros(num_bins, dtype=float)
@@ -398,7 +396,7 @@ fit_values = maxwell2d(v_values, a)
 
 m_air = 4.81e-26 #kg
 T = m_air/(a*k)
-print(f"De temperatuur is {T:.2f} K")
+print(f"De temperatuur is {T:.2e} [a.u.]")
 plt.plot(v_values,fit_values)
 plt.stairs(norm_counts, bins, fill=True)
 plt.show()
@@ -420,6 +418,57 @@ We kunnen deze opdracht makkelijk uitbreiden door de deeltjes van verschillende 
 - Bedenk zelf een interessante uitbreiding.
 ```
 
+
+De grootheid hier is kinetische energie. De uiteindelijke gemiddelde kinetische energie is gelijk, dus 
+$$\frac{1}{2}m_{\text{laag}}\left< v_{\text{laag}} ^2\right>  = \frac{1}{2}m_{\text{hoog}}\left< v_{\text{hoog}}^2\right> $$
+
+Het zal dus zijn als in de histogrammen er gekeken wordt naar kinetische energie, de 2 histogram overlappen.
+
 ```python tags=["NB4_excellent"]
+def create_uniform_particles(particles):
+    """ Leegmaken en opnieuw aanmaken van deeltjes met uniforme snelheid in lijst """
+    particles.clear()
+    for i in range(Half):
+        vy = V_0#*np.random.choice([-1,1])
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=1.0, v=[0, vy], r=pos, R=RADIUS))
+    for i in range(Half,N):
+        vy = V_0#*np.random.choice([-1,1])
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=4.0, v=[0, vy], r=pos, R=RADIUS))
+
+N = 40
+Half = int(N/2)
+particles = []
+num_bins = 20
+tot_counts_low = np.zeros(num_bins, dtype=float)
+tot_counts_high = np.zeros(num_bins, dtype=float)
+
+plt.figure()
+plt.xlabel('Speed')
+plt.ylabel('Count')
+
+create_uniform_particles(particles)
+
+for i in range(5000):
+    take_time_step(particles)
+    if i % 250 == 0:
+        speeds_low = [np.linalg.norm(p.kin_energy) for p in particles[:Half]]
+        speeds_high = [np.linalg.norm(p.kin_energy) for p in particles[Half:N]]
+        partial_counts_low, bins_low   = np.histogram(speeds_low,  bins=num_bins, density='True', range=[0,3*V_0])
+        partial_counts_high, bins_high = np.histogram(speeds_high, bins=num_bins, density='True', range=[0,3*V_0]) 
+        tot_counts_low  += partial_counts_low
+        tot_counts_high += partial_counts_high
+
+norm_counts_low  = tot_counts_low / 20
+norm_counts_high = tot_counts_high / 20
+
+
+plt.stairs(norm_counts_high, bins_high, color="b", fill="True")
+plt.stairs(norm_counts_low, bins_low, color="r", fill='True')
+plt.show()
+```
+
+```python
 
 ```
