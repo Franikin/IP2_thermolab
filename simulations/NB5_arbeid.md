@@ -330,7 +330,7 @@ def left_right_collision(particle: ParticleClass):
         particle.r[0] = np.sign(particle.r[0]) * (box_length/2 - particle.R)
         impulse_outward += abs(particle.momentum[0]) * 2
         particle.v[0] *= -1 
-        particle.v[0] += v_piston
+        particle.v[0] += v_piston   # de snelheid van zuiger is negatief, dus += om het een hogere negatieve waarde te geven
     elif particle.r[0] < -box_length/2 + particle.R:
         # bereken de waarde voor de positie van het deeltje, de snelheid van het deeltje en de verandering van de totale stoot (impulse_outward) voor de linker wand
         particle.r[0] = np.sign(particle.r[0]) * (box_length/2 - particle.R)
@@ -426,8 +426,6 @@ plt.ylabel(r'Pressure [a.u.]')
 pressures = np.asarray(pressures)
 x = np.linspace(50,100,1000)
 plt.plot(volumes, pressures, '-r')
-plt.plot(x,2500e-26/x**2)
-plt.plot(x,20e-26/x)
 plt.show()
 ```
 
@@ -441,21 +439,35 @@ _hint: dit is een experiment waarbij de wanden bewegen en de arbeid dus verander
 ```
 
 ```{solution} ex-arbeid-05
-Jouw antwoord hier...
-
 De arbeid veranderd doordat de volume kleiner wordt, er is
 
-$$ W = \int p dV $$
+$$ W = \int_1^2 P \, dV $$
 
-de verandering van arbeid $\Delta W$ is dan
+de verandering van arbeid $\delta W$ is dan
 
-$$ \Delta W = p \Delta V $$
+$$ \delta W = P dV $$
 
-Er is een constant verandering van arbeid, want de snelheid van de zuiger is constant. Dus dit kan vervolgens herschreven worden naar
+Er is een constant verandering van arbeid, want de snelheid van de zuiger is constant. De inwendige energie is $U = f/2 \cdot PV$, dus in 2D met $f=2$ is $U=PV$.
+Het verschil in de inwendige energie van de deeltjes is, met de productregel dan
 
-$$ p = \frac{\Delta W}{\Delta V} = \frac{\mathrm{constant}}{\Delta V} $$
+$$ dU = d(PV)= VdP + PdV $$
 
-$\Delta V$ is voor een bepaalde tijd $xt$ is in 2D ruimte $\Delta V = \Delta (l \cdot h) = \Delta l \cdot h + l \cdot \Delta h$, maar hier is hoogte constant, dus dit geeft de verandering $\Delta 
+Met de eerste wet van thermodynamica (en $\delta Q = 0$ zonder warmtecontact) krijgen we dus
+
+$$ dU = -\delta W \ \Rightarrow \ VdP + PdV = -PdV $$
+
+Deze differentiaalvergelijking kan opgelosd worden met een scheiding van variabelen
+
+$$ \frac{dP}{P} = -2 \frac{dV}{V} $$
+
+Integreren geeft dan
+
+$$ \ln P = -2\ln V + C_1 $$
+Dan is
+
+$$Pp = e^{\ln V^{-2} + C_1} = CV^{-2} = \frac{\mathrm{constante}}{V^2} $$
+
+In 2D stellen we dat $\Delta V \stackrel{2D}{=} \Delta A$, dan geldt dus dat de druk een inverse 2e machtsrelatie volgt met de volume (oppervlak in 2D). 
 ```
 
 Zoals al stond vermeld, zie je dat er een structureel verschil zit tussen de waarde die je verwacht en de waarde die je uit de fit krijgt. Dat komt doordat het model dat we hier hebben gebouwd niet voldoet aan de eisen voor een ideaal gas. Zoek op welke eisen er bij een ideaal gas horen en beantwoordt de volgende vraag:
@@ -466,16 +478,14 @@ Wat is de eis voor een ideaal gas waar onze simulatie niet aan voldoet? Wat zou 
 ```
 
 ```{solution} ex-arbeid-07
-Jouw antwoord hier...
-
-### YOUR CODE HERE ###
+De straal van de moleculen is hier niet verwaarloosbaar klein, maar ongeveer $0.3\%$ per deeltjes van het volume op het begin, tot $0.6\%$ op het eind. Een van de verreisten van een ideaalgas is een verwaarloosbaar eigen volume van de deeltjes. Aan deze eis voldoet deze deze simulatie dus niet helemaal. Dat is op te lossen door de straal van de moleculen klein te maken.
 ```
 
-```python
+<!-- #raw -->
 # Ruimte voorverificatie als je dat wilt
 
 ### YOUR CODE HERE ###
-```
+<!-- #endraw -->
 
 ## Eerste hoofdwet
 Een goede controle voor de validiteit van onze simulatie is te onderzoeken of deze voldoet aan de eerste hoofdwet van de thermodynamica. 
@@ -514,11 +524,19 @@ def left_right_collision(particle: ParticleClass):
     if particle.r[0] > box_length/2 - particle.R:
         # kopieer de correcte code voor de positie van het deeltje, de snelheid van het deeltje, en de stoot als gevolg van de botsing met de rechter wand uit opgave 'wandbotsing'
         # voeg nu ook de arbeid toe
-        ### YOUR CODE HERE ###
+        particle.r[0] = np.sign(particle.r[0]) * (box_length/2 - particle.R)
+        impulse_outward += abs(particle.momentum[0]) * 2
+        particle.v[0] *= -1 
+        particle.v[0] += v_piston
+        work += v_piston * impulse_outward
     elif particle.r[0] - particle.R < -box_length / 2:
         # kopieer de correcte code voor de positie van het deeltje, de snelheid van het deeltje, en de stoot als gevolg van de botsing met de linker wand uit opgave 'wandbotsing'
         # voeg nu ook de arbeid toe
-        ### YOUR CODE HERE ###
+        particle.r[0] = np.sign(particle.r[0]) * (box_length/2 - particle.R)
+        impulse_outward += abs(particle.momentum[0]) * 2
+        particle.v[0] *= -1
+        particle.v[0] -= v_piston
+        work += v_piston * impulse_outward
 
 ```
 
@@ -537,16 +555,36 @@ Vul de code aan en voor de volledige simulatie uit. Gebruik een verschillende kl
 particles = []
 pressure = 0.0
 work = 0.0
+num_steps = 1000
 box_length = BOX_SIZE_0         # zetten zuiger terug
 v_piston = V_PISTON_0
 create_particles(particles)     # resetten deeltjes 
+temperatures_compress = np.zeros(num_steps, dtype=float)
+temperatures_depress  = np.zeros(num_steps, dtype=float)
+work_compress = np.zeros(num_steps, dtype=float)
+work_depress  = np.zeros(num_steps, dtype=float)
 
 # geef hier de code voor de grafiek tijdens de 1000 tijdsstapjes waarin het volume wordt verkleind.
-### YOUR CODE HERE ###
+for i in range(num_steps):
+    take_time_step(particles)
+    temperatures_compress[i] = temperature(particles)
+    work_compress[i] = work
+
 v_piston = -V_PISTON_0 # zuiger richting wordt omgedraaid
+
 # geef hier de code voor de grafiek tijdens de 1000 tijdsstapjes waarin het volume wordt vergroot tot de beginpositie.
+for i in range(num_steps):
+    take_time_step(particles)
+    temperatures_depress[i] = temperature(particles)
+    work_depress[i] = work
+
 # Plot vervolgens de twee grafieken samen in een assenstelsel en geef ze een verschillende kleur.
-### YOUR CODE HERE ###
+plt.figure()
+plt.xlabel("Temperature")
+plt.ylabel("Work")
+plt.plot(temperatures_compress, work_compress, ".r")
+plt.plot(temperatures_depress, work_depress, ".b")
+plt.show()
 ```
 
 ```{exercise} Afhankelijk van snelheid
@@ -560,11 +598,44 @@ Pas het aantal tijdstappen aan tot 400, zodat de zuiger in één 'slag' dezelfde
 particles = []
 pressure = 0.0
 work = 0.0
+num_steps = 200
 box_length = BOX_SIZE_0         # zetten zuiger terug
 v_piston = 5 * V_PISTON_0
 create_particles(particles)     # resetten deeltjes
 
-### YOUR CODE HERE ###
+temperatures = np.zeros(2*num_steps, dtype=float)
+work_array = np.zeros(2*num_steps, dtype=float)
+
+# geef hier de code voor de grafiek tijdens de 1000 tijdsstapjes waarin het volume wordt verkleind.
+for i in range(num_steps):
+    take_time_step(particles)
+    temperatures[i] = temperature(particles)
+    work_array[i] = work
+
+v_piston = -5 * V_PISTON_0 # zuiger richting wordt omgedraaid
+
+# geef hier de code voor de grafiek tijdens de 1000 tijdsstapjes waarin het volume wordt vergroot tot de beginpositie.
+for i in range(num_steps):
+    take_time_step(particles)
+    temperatures[i+num_steps] = temperature(particles)
+    work_array[i+num_steps] = work
+
+# juiste eenheden:  nm^2/ps^2 is 10^6 te groot t.o.v. SI (door v^2)
+temperatures *= 1e6 # naar Kelvin
+work_array *= 1e6  # naar Joule
+print(f"De snelheid van de piston is {v_piston*1e3:.0f} m/s")
+
+
+# Plot vervolgens de twee grafieken samen in een assenstelsel en geef ze een verschillende kleur.
+plt.figure()
+
+plt.xlabel("Temperature [K]")
+plt.ylabel("Work [J]")
+
+plt.plot(temperatures[:num_steps], work_array[:num_steps], "-r")
+plt.plot(temperatures[num_steps:], work_array[num_steps:], "-b")
+
+plt.show()
 ```
 
 In deze laatste simulatie zie je (bij een correcte code) dat nog altijd netjes wordt voldaan aan de eerste hoofdwet. Ondanks dat, zie je dat het systeem niet terugkeert naar de begintoestand. In het boek wordt dit omschreven in het deel over 'quasi-equilibrium': Processen moeten voldoende traag plaatsvinden zodat er zich een evenwicht kan vormen binnen het gas. Als processen te snel plaatsvinden is er geen sprake van equilibrium en kun je de macroscopische thermodynamische formules niet langer gebruiken. 
