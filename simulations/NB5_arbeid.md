@@ -59,6 +59,22 @@ V_PISTON_0 = -0.1 * V_0      # Startsnelheid van zuiger
 Zoals altijd laden we de klasse voor de gasmoleculen en de functies voor hun onderlinge interactie:
 
 ```python
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.animation import FuncAnimation
+from scipy.optimize import curve_fit
+  
+BOX_SIZE_0 = 10              # Hoogte en lengte startvolume in nm 
+N = 40                       # Aantal deeltjes
+V_0 = 0.4                    # Startsnelheid van deeltjes in nm per ps
+RADIUS = 0.3                 # Straal van moleculen in nm
+DT = 0.1 * RADIUS / V_0      # Tijdstap in ps (kort om geen botsing te missen)
+V_PISTON_0 = -0.1 * V_0      # Startsnelheid van zuiger 
+# (negatief betekent zowel links als rechts naar binnen gericht)
+m0 = 4.81e-26                # massa van de deeltjes in kg
+```
+
+```python
 class ParticleClass:
     def __init__(self, m, v, r, R):
         """ maakt een deeltje (constructor) """
@@ -159,12 +175,13 @@ def create_particles(particles):
         vy = np.random.choice([-1, 1]) * np.sqrt(V_0**2 - vx**2)        
         x = np.random.uniform(-box_length/2 + RADIUS, box_length/2 - RADIUS)
         y = np.random.uniform(-box_height/2 + RADIUS, box_height/2 - RADIUS)
-        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=[x, y], R=RADIUS))
+        particles.append(ParticleClass(m=m0, v=[vx, vy], r=[x, y], R=RADIUS))
     
 def temperature(particles) -> float:
-    # De oplossing van je vorige werkblad
-    ### YOUR CODE HERE ###
-    return 0.0
+    f, k_B = 2, 1.380649e-23  # 2D, Boltzmann-constante
+    gem_kin_energy = np.mean([p.kin_energy for p in particles])
+    temp = (2 * gem_kin_energy) / (f * k_B)
+    return temp
         
 def handle_collisions(particles):
     """ alle onderlinge botsingen afhandelen voor deeltjes in lijst """
@@ -293,7 +310,7 @@ plt.plot(volumes, temperatures, '-r')
 plt.show()
 ```
 
-Dit kan inderdaad niet kloppen. Hier zien we dat de temperatuur vrijwel constant is (let op: er kan een vermenigvuldigingsfactor vermeld staan aan de bovenkant van de verticale as). Maar de zuiger voert arbeid uit, op baiss van de wet van behoud van energie betekent zou de temperatuur moet veranderen!
+Dit kan inderdaad niet kloppen. Hier zien we dat de temperatuur vrijwel constant is (let op: er kan een vermenigvuldigingsfactor vermeld staan aan de bovenkant van de verticale as). Maar de zuiger voert arbeid uit, op basis van de wet van behoud van energie betekent zou de temperatuur moet veranderen!
 
 Om het model kloppend te maken moeten we kijken naar de botsing van de deeltjes met de wand. In de vorige werkbladen stonden de wanden stil en veranderde de snelheid van de deeltjes alleen van teken in de component loodrecht op de wand. Nu dat de wanden een zuiger zijn en snelheid hebben, moeten we daarvoor corrigeren.
 
@@ -310,10 +327,16 @@ def left_right_collision(particle: ParticleClass):
     global box_length, v_piston, impulse_outward
     if particle.r[0] > box_length/2 - particle.R:
         # bereken de waarde voor de positie van het deeltje, de snelheid van het deeltje en de verandering van de totale stoot (impulse_outward) voor de rechter wand
-        ### YOUR CODE HERE ###
+        particle.r[0] = np.sign(particle.r[0]) * (box_length/2 - particle.R)
+        impulse_outward += abs(particle.momentum[0]) * 2
+        particle.v[0] *= -1 
+        particle.v[0] += v_piston
     elif particle.r[0] < -box_length/2 + particle.R:
         # bereken de waarde voor de positie van het deeltje, de snelheid van het deeltje en de verandering van de totale stoot (impulse_outward) voor de linker wand
-        ### YOUR CODE HERE ###
+        particle.r[0] = np.sign(particle.r[0]) * (box_length/2 - particle.R)
+        impulse_outward += abs(particle.momentum[0]) * 2
+        particle.v[0] *= -1
+        particle.v[0] -= v_piston
 ```
 
 Nu moeten we de simulatie opnieuw uitvoeren, om te controleren of de functie die je zojuist hebt opgesteld ook klopt:
@@ -342,14 +365,14 @@ for i in range(num_steps):
     temperatures[i] = temperature(particles)
 
 plt.figure()
-plt.xlabel('Volume')
-plt.ylabel('Temperature')
+plt.xlabel(r'Volume [nm$^2$]')
+plt.ylabel(r'Temperature [K]')
 
 temperatures = np.asarray(temperatures)
 
-### YOUR CODE HERE ###
+temperatures_right_unit = temperatures*1e6
 
-plt.plot(volumes, temperatures, '-r')
+plt.plot(volumes, temperatures_right_unit, '-r')
 
 plt.show()
 ```
@@ -370,18 +393,42 @@ num_steps = round(1/2 * BOX_SIZE_0 / (2 * -V_PISTON_0 * DT))
 particles = []
 volumes = np.zeros(num_steps, dtype=float)
 pressures = np.zeros(num_steps, dtype=float)
+pressures_formula = np.zeros(num_steps, dtype=float)
 
 pressure = 0.0
 box_length = BOX_SIZE_0         # zetten zuiger terug
 v_piston = V_PISTON_0
 create_particles(particles)     # resetten deeltjes 
 
+def pressure_func(particles) -> float:
+    pres = (m0*N)/(box_length * box_height) * V_0**2/2
+    return pres
+
+def handle_walls(particles):
+    """ botsing met wanden controleren voor alle deeltjes in lijst en bepaling druk """
+    global pressure, impulse_outward       # om pressure buiten de functie te kunnen gebruiken
+    impulse_outward = 0.0
+    for p in particles:
+        left_right_collision(p)
+        top_down_collision(p)
+    alpha = 0.05
+    pressure = alpha * (impulse_outward) / (2 * (box_height + box_length) * DT) + (1-alpha) * pressure  # omtrek volume is oppervlak (2D sim)
+
 for i in range(num_steps):
     take_time_step(particles)
-    # RUIMTE VOOR UITWERKING
-    ### YOUR CODE HERE ###
+    volumes[i] = box_length * box_height
+    pressures[i] = pressure # simulatie met exponentieel voortschrijvend gemiddelde
 
-# PLOT GRAFIEK
+plt.figure()
+plt.xlabel(r'Volume [nm$^2$]')
+plt.ylabel(r'Pressure [a.u.]')
+
+pressures = np.asarray(pressures)
+x = np.linspace(50,100,1000)
+plt.plot(volumes, pressures, '-r')
+plt.plot(x,2500e-26/x**2)
+plt.plot(x,20e-26/x)
+plt.show()
 ```
 
 Als je simulatie klopt heeft deze grafiek de vorm van een machtsfunctie met een negatieve exponent. 
@@ -396,8 +443,19 @@ _hint: dit is een experiment waarbij de wanden bewegen en de arbeid dus verander
 ```{solution} ex-arbeid-05
 Jouw antwoord hier...
 
-### YOUR CODE HERE ###
+De arbeid veranderd doordat de volume kleiner wordt, er is
 
+$$ W = \int p dV $$
+
+de verandering van arbeid $\Delta W$ is dan
+
+$$ \Delta W = p \Delta V $$
+
+Er is een constant verandering van arbeid, want de snelheid van de zuiger is constant. Dus dit kan vervolgens herschreven worden naar
+
+$$ p = \frac{\Delta W}{\Delta V} = \frac{\mathrm{constant}}{\Delta V} $$
+
+$\Delta V$ is voor een bepaalde tijd $xt$ is in 2D ruimte $\Delta V = \Delta (l \cdot h) = \Delta l \cdot h + l \cdot \Delta h$, maar hier is hoogte constant, dus dit geeft de verandering $\Delta 
 ```
 
 Zoals al stond vermeld, zie je dat er een structureel verschil zit tussen de waarde die je verwacht en de waarde die je uit de fit krijgt. Dat komt doordat het model dat we hier hebben gebouwd niet voldoet aan de eisen voor een ideaal gas. Zoek op welke eisen er bij een ideaal gas horen en beantwoordt de volgende vraag:
